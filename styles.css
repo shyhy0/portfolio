@@ -1,5 +1,10 @@
 @charset "UTF-8";
 
+/* ============================================================
+   Genesis design tokens (genesis-DESIGN.md)
+   - Indigo는 인터랙티브 요소에만 사용
+   - 4px 간격 그리드, 폰트 굵기는 400 / 700 두 가지만 사용
+   ============================================================ */
 :root {
   --primary: #6366F1;
   --primary-hover: #4F46E5;
@@ -164,8 +169,8 @@ button { font-family: inherit; }
 
 /* ---------- Layout ---------- */
 .view { flex: 1; padding: 48px 0 64px; }
-.section { margin-top: 64px; }
-.section-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 24px; }
+.section { margin-top: 124px; }
+.section-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 64px; }
 .section-head h2 { font-size: 32px; }
 /* ---------- Resume: hero ---------- */
 .hero { padding-top: 32px; position: relative; isolation: isolate; }
@@ -177,7 +182,6 @@ button { font-family: inherit; }
 .hero .lead { margin-top: 32px; /*max-width: 64ch; */ display: grid; gap: 16px; font-size: 17px; line-height: 1.7; }
 .hero .lead p:first-child { color: var(--text); }
 .hero .lead p:last-child { color: var(--text-2); }
-.hero-actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 12px; }
 
 /* ---------- Resume: panels ---------- */
 .panel-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 24px; }
@@ -327,14 +331,14 @@ tbody tr { transition: background .15s; }
 .dialog-section + .dialog-section { margin-top: 24px; }
 .dialog-section h3 { font-family: var(--font-body); font-size: 13px; letter-spacing: 0; color: var(--text-2); margin-bottom: 8px; }
 .dialog-foot { margin-top: 32px; }
-
+/*
 @media (min-width: 641px) {
   .toolbar {
     position: sticky; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px)); z-index: 40;
     background: var(--bg); padding: 12px 0; border-bottom: 1px solid var(--border);
   }
 }
-
+*/
 /* ---------- Motion ---------- */
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes riseIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -395,3 +399,141 @@ tbody tr.row-in { animation: fadeIn .24s ease-out both; animation-delay: calc(va
   .btn:hover, .icon-btn:hover, [data-tilt] { transform: none !important; }
   .detail-name { transform: none !important; }
 }
+
+/* ============================================================
+   lesacat 참고: 섹션 내비 · 경력 카드 · 대표 프로젝트 카드 · 꾹 누르는 텍스트
+   ============================================================ */
+html { scroll-padding-top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 72px); }
+.press {
+  display: block; width: fit-content; cursor: pointer;
+  user-select: none; -webkit-user-select: none; touch-action: none; -webkit-touch-callout: none;
+  transform-style: preserve-3d; will-change: transform;
+  --ex: color-mix(in srgb, var(--primary) 55%, var(--bg));
+}
+.press .ch {
+  display: inline-block; white-space: pre; transform-style: preserve-3d; will-change: transform;
+  --d: calc(.35px + var(--k, 0) * .9px);
+  color: color-mix(in srgb, var(--primary) calc(var(--k, 0) * 100%), var(--text));
+  text-shadow: calc(var(--d) * 1) calc(var(--d) * 1) 0 var(--ex), calc(var(--d) * 2) calc(var(--d) * 2) 0 var(--ex), calc(var(--d) * 3) calc(var(--d) * 3) 0 var(--ex), calc(var(--d) * 4) calc(var(--d) * 4) 0 var(--ex), calc(var(--d) * 5) calc(var(--d) * 5) 0 var(--ex), calc(var(--d) * 6) calc(var(--d) * 6) 0 var(--ex), calc(var(--d) * 7) calc(var(--d) * 7) 0 var(--ex), calc(var(--d) * 8) calc(var(--d) * 8) 0 var(--ex), calc(var(--d) * 9) calc(var(--d) * 9) 0 var(--ex), calc(var(--d) * 10) calc(var(--d) * 10) 0 var(--ex);
+}
+.hint { margin-top: 8px; font-size: 13px; color: var(--neutral); }
+
+.sec-nav {
+  position: sticky; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px)); z-index: 40;
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin-top: 48px; padding: 12px 0; background: var(--bg); border-bottom: 1px solid var(--border);
+}
+.sec-nav::-webkit-scrollbar { display: none; }
+.sec-nav button {
+  flex-shrink: 0; font-size: 13px; padding: 6px 16px; cursor: pointer;
+  border: 0; border-radius: 9999px; background: var(--chip-bg); color: var(--chip-text);
+  transition: background .2s, color .2s;
+}
+.sec-nav button:hover { background: var(--primary); color: #fff; }
+.section-head a { font-size: 14px; margin-left: auto; }
+.panel-title { font-size: 20px; margin-bottom: 16px; }
+.edu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
+.edu-grid .facts span { text-align: right; }
+
+.jobs { display: grid; gap: 16px; }
+.job { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); padding: 24px; transition: box-shadow .2s; }
+@media (hover: hover) { .job:hover { box-shadow: var(--hover-shadow); } }
+.job-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 12px; }
+.job h3 { font-size: 20px; }
+.job .period { color: var(--text-2); font-size: 14px; margin-top: 4px; }
+.badge { flex-shrink: 0; font-size: 12px; padding: 2px 12px; border-radius: 9999px; border: 1px solid var(--border); color: var(--text); }
+.job-sum { color: var(--text-2); line-height: 1.7; margin-bottom: 12px; }
+.bullets { margin: 0 0 16px; padding-left: 20px; color: var(--text-2); line-height: 1.8; }
+.bullets li::marker { color: var(--primary); }
+
+.proj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.proj {
+  display: flex; flex-direction: column; gap: 8px; text-align: left; font: inherit; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card);
+  padding: 24px; text-decoration: none; cursor: pointer;
+  transition: transform .15s ease-out, box-shadow .2s, border-color .2s;
+}
+@media (hover: hover) { .proj:hover { box-shadow: var(--hover-shadow); border-color: var(--primary); } }
+.proj-org { font-size: 13px; color: var(--text-2); }
+.proj-name { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: -0.03em; line-height: 1.35; }
+.proj-meta { font-size: 13px; color: var(--text-2); }
+.proj-go { margin-top: auto; padding-top: 8px; font-size: 13px; color: var(--primary-text); }
+@media (max-width: 640px) { .sec-nav { margin-top: 32px; } .job { padding: 20px; } .job-head { flex-direction: column; gap: 8px; } }
+
+/* ---------- 상단 고정 메뉴 + 공통 섹션 헤더 ---------- */
+html { scroll-padding-top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 24px); }
+.nav-links a[aria-current="true"] { color: var(--primary-text); font-weight: 700; background: var(--primary-ring); }
+.section-head { align-items: flex-end; justify-content: center;text-align:center; flex-wrap: wrap; gap: 12px 24px; }
+.section-head h2 { font-size: 32px; }
+.section-sub { margin-top: 8px; font-size: 15px; color: var(--text-2); }
+.section-head > a { font-size: 14px; margin-left: 0; }
+@media (max-width: 640px) { .nav-links a { padding: 8px; font-size: 13px; } .section-head h2 { font-size: 24px; } }
+
+/* ---------- 플로팅 알약 메뉴 (이름 로고 없음) ---------- */
+:root { --nav-h: 76px; --pill-bg: rgba(255, 255, 255, .75); --pill-active: #E6E8FD; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pill-bg: rgba(63, 64, 69, .72); --pill-active: #222B3B; } }
+:root[data-theme="dark"] { --pill-bg: rgba(63, 64, 69, .72); --pill-active: #222B3B; }
+
+.nav { background: none; border-bottom: 0; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; padding-top: calc(env(safe-area-inset-top, 0px) + 12px); }
+.nav-inner { height: auto; grid-template-columns: 1fr auto 1fr; }
+.nav-inner > * { pointer-events: auto; }
+.nav-links {
+  grid-column: 2; gap: 0; padding: 6px; border-radius: 9999px;
+  background: var(--pill-bg); border: 1px solid var(--border);
+  -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px);
+  box-shadow: var(--hover-shadow);
+}
+.nav-links a { padding: 12px 28px; border-radius: 9999px; font-size: 15px; font-weight: 700; text-align: center; color: var(--text-2); transition: background .2s, color .2s; }
+.nav-links a:hover { background: var(--bg-alt); color: var(--text); }
+.nav-links a[aria-current="true"] { background: var(--pill-active); color: var(--text); }
+.nav-actions { grid-column: 3; }
+@media (max-width: 640px) {
+  .nav-inner { grid-template-columns: 1fr auto; }
+  .nav-links { grid-column: 1; }
+  .nav-links a { flex: 1; padding: 10px 8px; font-size: 14px; }
+  .nav-actions { grid-column: 2; }
+}
+
+.proj-sum { font-size: 14px; line-height: 1.6; color: var(--text-2); }
+.proj .chips { margin-top: 4px; }
+
+/* 구분선 아래 간격 (Tailwind CDN의 .mb-6보다 우선하도록 .section 안으로 한정) */
+.section .mb-6 { margin-bottom: 124px; }
+
+/* 히어로를 지나면 알약 메뉴 표시 */
+.nav-links { transition: opacity .25s ease, transform .25s ease, visibility .25s; }
+.nav-hidden .nav-links { opacity: 0; transform: translateY(-12px); visibility: hidden; pointer-events: none; }
+
+/* ---------- 파티클 타이틀 ---------- */
+.hero { text-align: center; }
+.hero .lead { max-width: 720px; margin-inline: auto; }
+.particle-title canvas { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; }
+
+/* ---------- 경력 카드: 소제목 + 로고형 기술 스택 ---------- */
+.job-sub { margin: 20px 0 10px; font-size: 14px; font-weight: 700; color: var(--text); }
+.job-head + .job-sub { margin-top: 4px; }
+.tech-list { display: flex; flex-wrap: wrap; gap: 12px 8px; margin: 0; padding: 0; list-style: none; }
+.tech { display: flex; align-items: center; gap: 6px; width: 76px; }
+.tech-logo { display: grid; place-items: center; width: 20px; height: 20px; border-radius:1px; background: var(--bg-alt); border: 1px solid var(--border); }
+.tech-logo img { width: 28px; height: 28px; object-fit: contain; }
+.mono { font-size: 13px; font-weight: 700; color: var(--text-2); }
+.tech-name { font-size:15px; line-height: 1.3; text-align: center; color: var(--text-2); word-break: keep-all; }
+
+/* 기본 아이콘 세트(SVG 타일) */
+.tech-logo { border: 0; background: none; overflow: hidden; color: var(--text-2); }
+.tech-logo svg { display: block; width: 20px; height: 20px; }
+.tech-logo.is-img { background: var(--bg-alt); border: 1px solid var(--border); }
+
+/* 기술 스택이 많을 때: 자동 줄바꿈 그리드 + 더보기 */
+.tech { width: auto; }
+
+/* ---------- 경력사항 (lesacat 구성): 로고 · 회사명/기간 · 배지 · 직무 · 요약 · 프로젝트별 업무 ---------- */
+.job-head { align-items: center; justify-content: flex-start; gap: 16px; }
+.job-logo { flex-shrink: 0; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; overflow: hidden; background: var(--bg-alt); border: 1px solid var(--border); font-size: 22px; font-weight: 700; color: var(--primary-text); }
+.job-logo img { width: 100%; height: 100%; object-fit: contain; }
+.job-id { min-width: 0; flex: 1; }
+.job-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.badge-rank { background: var(--pill-active); border-color: transparent; }
+.job-title { margin: 16px 0 8px; font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--text); }
+.work-name { margin: 16px 0 8px; font-size: 15px; font-weight: 700; }
+@media (max-width: 640px) { .job-head { flex-direction: row; flex-wrap: wrap; } .job-badges { width: 100%; justify-content: flex-start; } }

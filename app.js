@@ -4,7 +4,7 @@
   /* ============================================================
      설정 / 콘텐츠
      ============================================================ */
-  const DATA_VERSION = '1'; // data.json 수정 시 올리면 캐시가 무효화됩니다
+  const DATA_VERSION = '5'; // data.json 수정 시 올리면 캐시가 무효화됩니다
   const SITE_NAME = '문혜영 · 프론트엔드 개발자 포트폴리오';
   const CATEGORIES = ['전체', '지자체', '국가기관', '교육기관', '연구기관', '박물관', '병원', '기타'];
   // 프로젝트 구분 — data.json의 "type" 값과 일치해야 합니다. 한 프로젝트가 여러 구분이면 배열로 씁니다: "type": ["아카이브", "홈페이지"]
@@ -183,6 +183,9 @@
     if (io) io.observe(host);
 
     // 라이트/다크 전환 시 색을 다시 읽어 즉시 반영
+    let ft = 0;
+    const onFonts = () => { clearTimeout(ft); ft = setTimeout(() => { if (alive && N) build(); }, 120); };
+    document.fonts.addEventListener('loadingdone', onFonts);
     const mo = new MutationObserver(() => { readColors(); draw(); });
     mo.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
@@ -203,7 +206,7 @@
   // 스크롤로 화면에 들어올 때 순서대로 나타남 (모션 축소 설정이면 아예 적용하지 않아 내용이 항상 보입니다)
   function initReveal(scope) {
     if (mqReduce.matches || !('IntersectionObserver' in window)) return () => {};
-    const items = $$('.career li', scope);
+    const items = $$('.job, .proj', scope);
     items.forEach((el, i) => { el.classList.add('will-reveal'); el.style.setProperty('--i', i % 4); });
     const io = new IntersectionObserver((entries) => {
       entries.forEach((en) => {
@@ -229,6 +232,49 @@
       });
       el.addEventListener('pointerleave', () => { el.style.transform = ''; });
     });
+  }
+
+  /* ============================================================
+     상단 메뉴: 프로필 · 경력사항 · 프로젝트 (스크롤 이동 + 현재 섹션 표시)
+     ============================================================ */
+  let pendingSec = null;
+  function setNavActive(id) {
+    $$('.nav-links a').forEach((a) => {
+      if (a.dataset.sec === id) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
+  }
+  function scrollToSec(id) {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: mqReduce.matches ? 'auto' : 'smooth', block: 'start' });
+  }
+  function goSection(id) {
+    if (parseHash().path === '/') scrollToSec(id);
+    else { pendingSec = id; location.hash = '#/'; }
+  }
+  function initNav() {
+    $$('.nav-links a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); goSection(a.dataset.sec); }));
+  }
+  // 히어로(aria-labelledby="heroName")를 지나 스크롤하면 알약 메뉴가 나타납니다. 히어로가 없는 페이지에서는 항상 보입니다.
+  function initNavReveal(hero) {
+    const nav = $('.nav');
+    if (!hero || !('IntersectionObserver' in window)) { nav.classList.remove('nav-hidden'); return () => {}; }
+    nav.classList.add('nav-hidden');
+    const io = new IntersectionObserver(([e]) => nav.classList.toggle('nav-hidden', e.isIntersecting), { rootMargin: '-80px 0px 0px 0px' });
+    io.observe(hero);
+    return () => { io.disconnect(); nav.classList.remove('nav-hidden'); };
+  }
+  function initScrollSpy() {
+    const secs = ['profile', 'career', 'featured'].map((id) => document.getElementById(id)).filter(Boolean);
+    if (!secs.length || !('IntersectionObserver' in window)) return () => {};
+    const vis = new Set();
+    const io = new IntersectionObserver((en) => {
+      en.forEach((e) => { if (e.isIntersecting) vis.add(e.target.id); else vis.delete(e.target.id); });
+      const cur = secs.find((x) => vis.has(x.id));
+      setNavActive(cur ? cur.id : null);
+    }, { rootMargin: '-120px 0px -55% 0px' });
+    secs.forEach((x) => io.observe(x));
+    return () => { io.disconnect(); setNavActive(null); };
   }
 
   /* ============================================================
@@ -261,11 +307,7 @@
     const token = ++renderToken;
     if (teardown) { teardown(); teardown = null; }
 
-    $$('.nav-links a').forEach((a) => {
-      const active = a.dataset.route === (routes[path] ? path : '/');
-      if (active) a.setAttribute('aria-current', 'page');
-      else a.removeAttribute('aria-current');
-    });
+    setNavActive(path === '/projects' ? 'featured' : null);
 
     const profile = await loadProfile().catch(() => null);
     if (token !== renderToken) return;
@@ -289,9 +331,210 @@
   window.addEventListener('hashchange', () => navigate(false));
 
   /* ============================================================
+     공통 헬퍼 (상세 모달 · 근속 기간 · 꾹 누르는 텍스트)
+     ============================================================ */
+  function openDetail(d) {
+    if (!d) return;
+    const modal = $('#detailModal');
+    $('#detailOrg').textContent = d.organization;
+    $('#detailTitle').textContent = d.project;
+    const meta = $('#detailMeta');
+    meta.textContent = '';
+    [d.period, d.category, ...typesOf(d)].filter(Boolean).forEach((t) => {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = t;
+      meta.appendChild(chip);
+    });
+    const showRole = hasText(d.role);
+    const showCase = hasText(d.caseStudy);
+    $('#detailRole').hidden = !showRole;
+    $('#detailRoleText').textContent = showRole ? d.role.replace(BR_RE, '\n') : '';
+    $('#detailCase').hidden = !showCase;
+    $('#detailCaseText').textContent = showCase ? d.caseStudy.replace(BR_RE, '\n') : '';
+    modal.showModal();
+  }
+  function initDialog() {
+    const modal = $('#detailModal');
+    $('#detailClose').addEventListener('click', () => modal.close());
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.close(); });
+  }
+
+  // "2016.09 – 2026.07" → "9년 11개월", "2026.02 ~ 재직 중" → 오늘까지 계산 (시작·종료월 포함)
+  function tenure(period) {
+    const str = String(period), now = new Date();
+    let sy, sm, ey, em, m = str.match(/(\d{4})\.(\d{1,2})\s*\D+?\s*(\d{4})\.(\d{1,2})/);
+    if (m) { sy = +m[1]; sm = +m[2]; ey = +m[3]; em = +m[4]; }
+    else {
+      m = str.match(/(\d{4})\.(\d{1,2})\D+(재직|present)/i);
+      if (!m) return '';
+      sy = +m[1]; sm = +m[2]; ey = now.getFullYear(); em = now.getMonth() + 1;
+    }
+    const total = (ey - sy) * 12 + (em - sm) + 1;
+    const y = Math.floor(total / 12), mo = total % 12;
+    return [y ? y + '년' : '', mo ? mo + '개월' : ''].filter(Boolean).join(' ');
+  }
+
+  // 파티클 타이틀: 글자를 작은 알갱이로 그리고, 포인터가 닿으면 흩어졌다가 제자리로 돌아옵니다.
+  function initParticleTitle(h, lines) {
+    const cv = h.querySelector('canvas');
+    if (!cv) return () => {};
+    const ctx = cv.getContext('2d');
+    const still = mqReduce.matches;
+    const ptr = { x: -999, y: -999, on: false, r: 80 };
+    let N = 0, hx, hy, x, y, vx, vy, sz, w = 0, hgt = 0, dpr = 1, raf = 0, color = '#fff', lastW = 0, alive = true, fam = '', fs = 0, lh = 0, baseTint = null, sprites = [];
+    const BASE_ALPHA = 0.16; // 기본 텍스트의 진하기 (0~1)
+    const FORCE = 2.2, BURST = 5.5; // 흩어지는 힘 (작을수록 천천히 퍼짐) / 클릭 시 힘
+    const SPRING = 0.035, DRAG = 0.9; // 제자리로 돌아오는 힘 / 감쇠(클수록 오래 미끄러짐)
+    const readColor = () => {
+      color = getComputedStyle(h).color;
+      const mk = (d, a) => {
+        const c = document.createElement('canvas');
+        c.width = c.height = Math.ceil(d * dpr) + 2;
+        const g = c.getContext('2d');
+        g.globalAlpha = a; g.fillStyle = color;
+        g.beginPath(); g.arc(c.width / 2, c.height / 2, (d * dpr) / 2, 0, Math.PI * 2); g.fill();
+        return c;
+      };
+      sprites = [2.2, 2.7, 3.2, 2.2, 2.7, 3.2].map((d, i) => mk(d, i < 3 ? 1 : 0.78));
+      if (baseTint && baseTint._src) {
+        const t = baseTint.getContext('2d');
+        t.globalCompositeOperation = 'source-over';
+        t.clearRect(0, 0, baseTint.width, baseTint.height);
+        t.drawImage(baseTint._src, 0, 0);
+        t.globalCompositeOperation = 'source-in';
+        t.fillStyle = color;
+        t.fillRect(0, 0, baseTint.width, baseTint.height);
+      }
+    };
+
+    const draw = () => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, hgt);
+      ctx.fillStyle = color;
+      if (baseTint) { ctx.globalAlpha = BASE_ALPHA; ctx.drawImage(baseTint, 0, 0, w, hgt); ctx.globalAlpha = 1; }
+      for (let i = 0; i < N; i++) {
+        const sp = sprites[sz[i]], d = sp.width / dpr;
+        ctx.drawImage(sp, x[i] - d / 2, y[i] - d / 2, d, d);
+      }
+    };
+    const step = () => {
+      const R = ptr.r, R2 = R * R;
+      let energy = 0;
+      for (let i = 0; i < N; i++) {
+        if (ptr.on) {
+          const dx = x[i] - ptr.x, dy = y[i] - ptr.y, d2 = dx * dx + dy * dy;
+          if (d2 < R2 && d2 > 0.01) {
+            const d = Math.sqrt(d2), f = (1 - d / R) * (ptr.r > 100 ? BURST : FORCE);
+            vx[i] += (dx / d) * f; vy[i] += (dy / d) * f;
+          }
+        }
+        vx[i] = (vx[i] + (hx[i] - x[i]) * SPRING) * DRAG;
+        vy[i] = (vy[i] + (hy[i] - y[i]) * SPRING) * DRAG;
+        x[i] += vx[i]; y[i] += vy[i];
+        energy += Math.abs(vx[i]) + Math.abs(vy[i]) + Math.abs(hx[i] - x[i]) + Math.abs(hy[i] - y[i]);
+      }
+      ptr.r += (80 - ptr.r) * 0.08;
+      return energy > N * 0.02;
+    };
+    const frame = () => { const moving = step(); draw(); raf = ptr.on || moving ? requestAnimationFrame(frame) : 0; };
+    const kick = () => { if (!raf && !still) raf = requestAnimationFrame(frame); };
+
+    const build = () => {
+      fam = getComputedStyle(h).fontFamily;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = Math.max(240, Math.floor(h.clientWidth));
+      lastW = w;
+      const off = document.createElement('canvas');
+      const octx = off.getContext('2d');
+      octx.font = `800 100px ${fam}`;
+      const widest = Math.max(...lines.map((t) => octx.measureText(t).width));
+      fs = Math.max(16, Math.min(76, (w * 0.94 * 100) / widest));
+      lh = fs * 1.3;
+      hgt = Math.ceil(lh * lines.length + fs * 0.2);
+      // 글자는 딱 한 번, 화면 해상도(dpr)로 그리고 그 결과를 알갱이 샘플링과 밑글자 양쪽에 똑같이 사용합니다.
+      off.width = Math.floor(w * dpr); off.height = Math.floor(hgt * dpr);
+      octx.scale(dpr, dpr);
+      octx.font = `800 ${fs}px ${fam}`;
+      octx.textAlign = 'center'; octx.textBaseline = 'middle'; octx.fillStyle = '#000';
+      lines.forEach((t, i) => octx.fillText(t, w / 2, lh * (i + 0.5) + fs * 0.1));
+      const img = octx.getImageData(0, 0, off.width, off.height).data;
+      // 촘촘하게 샘플링하고 알갱이를 살짝 흩뜨려 자갈 같은 질감을 냅니다. 빈틈은 연한 밑글자가 메웁니다.
+      const gap = w * hgt > 700000 ? 3 : 2, half = gap >> 1, pts = [];
+      for (let py = 0; py < hgt; py += gap) for (let px = 0; px < w; px += gap) {
+        const sx = Math.min(off.width - 1, Math.round((px + half) * dpr)), sy = Math.min(off.height - 1, Math.round((py + half) * dpr));
+        if (img[(sy * off.width + sx) * 4 + 3] > 128) pts.push(px + half + (Math.random() - 0.5) * 1.8, py + half + (Math.random() - 0.5) * 1.8);
+      }
+      baseTint = document.createElement('canvas');
+      baseTint.width = off.width; baseTint.height = off.height;
+      baseTint._src = off;
+      N = pts.length / 2;
+      hx = new Float32Array(N); hy = new Float32Array(N); x = new Float32Array(N); y = new Float32Array(N);
+      vx = new Float32Array(N); vy = new Float32Array(N); sz = new Uint8Array(N);
+      for (let i = 0; i < N; i++) { hx[i] = x[i] = pts[i * 2]; hy[i] = y[i] = pts[i * 2 + 1]; sz[i] = (Math.random() * 6) | 0; }
+      cv.width = Math.floor(w * dpr); cv.height = Math.floor(hgt * dpr);
+      cv.style.height = hgt + 'px';
+      readColor(); draw();
+    };
+
+    const local = (e) => { const r = cv.getBoundingClientRect(); ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top; };
+    if (!still) {
+      cv.addEventListener('pointermove', (e) => { local(e); ptr.on = true; kick(); });
+      cv.addEventListener('pointerdown', (e) => { local(e); ptr.on = true; ptr.r = 170; kick(); });
+      ['pointerleave', 'pointercancel', 'pointerup'].forEach((ev) => cv.addEventListener(ev, () => { ptr.on = false; kick(); }));
+    }
+    const ready = Promise.all([document.fonts.load(`800 40px ${getComputedStyle(h).fontFamily}`, lines.join('')), document.fonts.ready]).catch(() => {});
+    ready.then(() => { if (alive) build(); });
+    let t = 0;
+    const ro = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(() => { if (alive && N && Math.floor(h.clientWidth) !== lastW) build(); }, 150); });
+    ro.observe(h);
+    const mo = new MutationObserver(() => { readColor(); if (N) draw(); });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => { alive = false; cancelAnimationFrame(raf); clearTimeout(t); clearTimeout(ft); document.fonts.removeEventListener('loadingdone', onFonts); ro.disconnect(); mo.disconnect(); };
+  }
+
+  // 기술 스택 기본 아이콘 세트 (외부 이미지 없이 인라인 SVG). 공식 로고가 아닌 브랜드 색상의 약식 배지입니다.
+  // stack 항목은 문자열("HTML") 또는 { "name": "...", "icon": "이미지 URL" } 로 적을 수 있고, icon을 주면 그 이미지를 씁니다.
+  const BADGES = {
+    html: ['#E34F26', '#fff', 'H5'], css: ['#1572B6', '#fff', 'C3'], scss: ['#CC6699', '#fff', 'Ss'], js: ['#F7DF1E', '#222', 'JS'],
+    ts: ['#3178C6', '#fff', 'TS'], jquery: ['#0769AD', '#fff', 'jQ'], vue: ['#42B883', '#fff', 'V'], react: ['#20232A', '#61DAFB', 'Re'],
+    bootstrap: ['#7952B3', '#fff', 'B'], tailwind: ['#06B6D4', '#fff', 'Tw'], webpack: ['#1C78C0', '#fff', 'Wp'], storybook: ['#FF4785', '#fff', 'Sb'],
+    figma: ['#A259FF', '#fff', 'Fg'], git: ['#F05032', '#fff', 'Git'], svn: ['#809CC9', '#fff', 'SVN'], node: ['#339933', '#fff', 'Nd']
+  };
+  const GLYPHS = {
+    a11y: '<circle cx="24" cy="14" r="3.5"/><path d="M13 20.5h22M24 20.5V29m0 0l-5.5 8.5M24 29l5.5 8.5"/>',
+    bem: '<rect x="11" y="11" width="26" height="26" rx="3"/><rect x="17" y="17" width="14" height="14" rx="2"/><rect x="22" y="22" width="4" height="4" rx="1"/>',
+    responsive: '<rect x="9" y="13" width="22" height="15" rx="2"/><rect x="26" y="21" width="12" height="17" rx="2" style="fill:var(--bg-alt)"/><path d="M15 33h8"/>',
+    design: '<path d="M13 36l2-8 14-14 6 6-14 14-8 2z"/><path d="M26 17l5 5"/>'
+  };
+  const TECH_RULES = [
+    [/^html/, 'html'], [/^(scss|sass)/, 'scss'], [/^css/, 'css'], [/^(javascript|js)/, 'js'], [/^(typescript|ts$)/, 'ts'], [/^jquery/, 'jquery'],
+    [/^vue/, 'vue'], [/^react/, 'react'], [/^bootstrap/, 'bootstrap'], [/^tailwind/, 'tailwind'], [/^webpack/, 'webpack'], [/^storybook/, 'storybook'],
+    [/^figma/, 'figma'], [/^git/, 'git'], [/^svn/, 'svn'], [/^node/, 'node'],
+    [/kwcag|wcag|접근성|^wa/, 'a11y'], [/^bem/, 'bem'], [/반응형/, 'responsive'], [/ui\/?ux|디자인/, 'design']
+  ];
+  const techIcon = (t) => {
+    const o = typeof t === 'string' ? { name: t } : t;
+    if (o.icon) return `<span class="tech-logo is-img"><img src="${esc(o.icon)}" alt="" loading="lazy" width="28" height="28"></span>`;
+    const key = String(o.name).toLowerCase().replace(/\s/g, '');
+    const hit = TECH_RULES.find(([re]) => re.test(key));
+    const id = hit ? hit[1] : '';
+    let svg;
+    if (BADGES[id]) {
+      const [bg, fg, tx] = BADGES[id];
+      svg = `<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="${bg}"/><text x="24" y="${tx.length > 2 ? 29 : 31}" text-anchor="middle" font-size="${tx.length > 2 ? 15 : 20}" font-weight="700" font-family="Pretendard, system-ui, sans-serif" fill="${fg}">${tx}</text></svg>`;
+    } else {
+      const inner = GLYPHS[id] || `<text x="24" y="30" text-anchor="middle" font-size="15" font-weight="700" font-family="Pretendard, system-ui, sans-serif" fill="currentColor" stroke="none">${esc([...String(o.name).replace(/[^\p{L}\p{N}]/gu, '')].slice(0, 2).join('').toUpperCase())}</text>`;
+      svg = `<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><rect x=".5" y=".5" width="47" height="47" rx="11.5" style="fill:var(--bg-alt);stroke:var(--border)"/><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${inner}</g></svg>`;
+    }
+    return `<span class="tech-logo">${svg}</span>`;
+  };
+  const techList = (arr) => `<ul class="tech-list">${arr.map((t) => `<li class="tech">${techIcon(t)}<span class="tech-name">${esc(typeof t === 'string' ? t : t.name)}</span></li>`).join('')}</ul>`;
+
+  /* ============================================================
      뷰: 이력서
      ============================================================ */
-  function renderResume(params, isCurrent, p) {
+  async function renderResume(params, isCurrent, p) {
     if (!p) {
       view.innerHTML = `
         <div class="container">
@@ -303,24 +546,37 @@
       $('#retry').addEventListener('click', () => navigate(false));
       return;
     }
+    const data = await loadData().catch(() => []);
+    if (!isCurrent()) return;
     const intro = p.intro || [];
     const skills = p.skills || [];
     const career = p.career || [];
+    const headlineLines = p.headline && p.headline.length ? p.headline : [p.name];
+    // profile.json의 "featured": 프로젝트명(문자열, data.json과 일치) 또는 객체({ "project": "...", "summary": "...", "tags": [...] }). 적은 순서대로 표시됩니다.
+    const featured = (p.featured || []).map((f) => {
+      const key = typeof f === 'string' ? f : f && f.project;
+      const base = data.find((d) => d.project === key);
+      if (typeof f === 'string') { if (!base) console.warn('[featured] data.json에서 찾을 수 없는 프로젝트명:', f); return base; }
+      return f ? Object.assign({}, base || {}, f) : null;
+    }).filter(Boolean);
+    const head = (id, title, sub, extra = '') => `<div class="section-head"><div><h2 id="${id}">${title}</h2><p class="section-sub">${sub}</p></div>${extra}</div>`;
+    const divider = '<div class="flex items-center justify-center mb-6" aria-hidden="true"><div class="flex-1 h-px bg-gradient-to-r from-transparent via-gray-300 dark:via-gray-600 to-transparent"></div></div>';
+    const chips = (a) => (a || []).map((i) => `<span class="chip">${esc(i)}</span>`).join('');
+
     view.innerHTML = `
       <div class="container">
         <section class="hero" aria-labelledby="heroName">
-          <h1 id="heroName" class="rise">${esc(p.name)}</h1>
+          <h1 id="heroName" class="particle-title"><span class="sr-only">${esc(headlineLines.join(' '))}</span><canvas aria-hidden="true"></canvas></h1>
           <p class="role rise" style="--i:1">${esc(p.role)}</p>
           <div class="lead rise" style="--i:2">${intro.map((t) => `<p>${escBr(t)}</p>`).join('')}</div>
-          <div class="hero-actions rise" style="--i:3">
-            <a class="btn btn-primary" href="#/projects">전체 프로젝트 이력 보기</a>
-          </div>
         </section>
 
-        <section class="section">
+        <section class="section" id="profile" aria-labelledby="profileTitle">
+          ${divider}
+          ${head('profileTitle', '프로필', '기본 정보와 보유 역량을 소개합니다')}
           <div class="panel-grid">
             <div class="panel" data-tilt>
-              <h2>기본 정보</h2>
+              <h3 class="panel-title">기본 정보</h3>
               <ul class="facts">
                 <li>경력 <b class="num">${esc(p.years)}</b></li>
                 <li>전공 <b>${esc(p.major)}</b></li>
@@ -328,35 +584,66 @@
               </ul>
             </div>
             <div class="panel" data-tilt>
-              <h2>보유 역량</h2>
+              <h3 class="panel-title">보유 역량</h3>
               ${skills.map((g) => `
                 <div class="skill-group">
                   <h3>${esc(g.label)}</h3>
-                  <div class="chips">${(g.items || []).map((i) => `<span class="chip">${esc(i)}</span>`).join('')}</div>
+                  <div class="chips">${chips(g.items)}</div>
                 </div>`).join('')}
             </div>
           </div>
         </section>
 
-        <section class="section" aria-labelledby="careerTitle">
-          <div class="section-head"><h2 id="careerTitle">경력</h2></div>
-          <ol class="career">
-            ${career.map((c) => `
-              <li>
-                <div class="period num">${esc(c.period)}</div>
-                <div>
-                  <h3>${esc(c.title)}</h3>
-                  <p>${escBr(c.desc)}</p>
-                </div>
-              </li>`).join('')}
-          </ol>
+
+        <section class="section" id="career" aria-labelledby="careerTitle">
+          ${divider}
+          ${head('careerTitle', '경력사항', '개발 경험을 소개합니다.')}
+          <div class="jobs">
+            ${career.map((c) => {
+              const lines = String(c.desc || '').split(BR_RE).map((t) => t.trim()).filter(Boolean);
+              const items = lines.filter((l) => l.startsWith('- ')).map((l) => l.slice(2));
+              const text = lines.filter((l) => !l.startsWith('- '));
+              const name = c.company || c.title || '';
+              const works = c.works && c.works.length ? c.works : (items.length ? [{ items }] : []);
+              const tn = tenure(c.period);
+              return `
+              <article class="job">
+                <header class="job-head">
+                  <span class="job-logo" aria-hidden="true">${c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy">` : esc([...name][0] || '')}</span>
+                  <div class="job-id"><h3>${esc(name)}</h3><p class="period num">${esc(c.period)}</p></div>
+                  <div class="job-badges">${tn ? `<span class="badge num">${esc(tn)}</span>` : ''}${c.rank ? `<span class="badge badge-rank">${esc(c.rank)}</span>` : ''}${c.position ? `<span class="badge badge-rank">${esc(c.position)}</span>` : ''}</div>
+                </header>
+                ${c.summary ? `<p class="job-sum">${esc(c.summary)}</p>` : text.map((t) => `<p class="job-sum">${esc(t)}</p>`).join('')}
+                ${works.length ? `<h4 class="job-sub">주요 업무 내용</h4>${works.map((w) => `${w.name ? `<h5 class="work-name">${esc(w.name)}</h5>` : ''}<ul class="bullets">${(w.items || []).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`).join('')}` : ''}
+                ${(c.stack || []).length ? `<h4 class="job-sub">기술 스택</h4>${techList(c.stack)}` : ''}
+              </article>`;
+            }).join('')}
+          </div>
         </section>
 
+        ${featured.length ? `
+        <section class="section" id="featured" aria-labelledby="featTitle">
+          ${divider}
+          ${head('featTitle', '프로젝트', '실무에서 담당한 최근 프로젝트를 소개합니다', `<a href="#/projects">전체 보기</a>`)}
+          <div class="proj-grid">
+            ${featured.map((d, i) => {
+              const hasD = hasText(d.role) || hasText(d.caseStudy);
+              const url = safeUrl(d.url);
+              const body = `<span class="proj-org">${esc(d.organization)}</span><span class="proj-name">${esc(d.project)}</span>${hasText(d.summary) ? `<span class="proj-sum">${esc(d.summary)}</span>` : ''}<span class="proj-meta num">${esc([d.period, ...typesOf(d)].join(' · '))}</span>${(d.tags || []).length ? `<span class="chips">${chips(d.tags)}</span>` : ''}<span class="proj-go" aria-hidden="true">${hasD ? '자세히 보기' : '사이트 방문'} →</span>`;
+              if (hasD) return `<button type="button" class="proj" data-feat="${i}" aria-haspopup="dialog">${body}</button>`;
+              if (url) return `<a class="proj" href="${esc(url)}" target="_blank" rel="noopener">${body}<span class="sr-only"> (새 창)</span></a>`;
+              return `<div class="proj">${body}</div>`;
+            }).join('')}
+          </div>
+        </section>` : ''}
       </div>`;
 
-    const cleanups = [initDotGrid($('.hero', view)), initReveal(view)];
+    $$('[data-feat]', view).forEach((b) => b.addEventListener('click', () => openDetail(featured[Number(b.dataset.feat)])));
+
+    const cleanups = [initDotGrid($('.hero', view)), initReveal(view), initParticleTitle($('#heroName', view), headlineLines), initScrollSpy(), initNavReveal($('.hero', view))];
     initTilt(view);
     teardown = () => cleanups.forEach((fn) => fn && fn());
+    if (pendingSec) { const id = pendingSec; pendingSec = null; requestAnimationFrame(() => scrollToSec(id)); }
   }
 
   /* ============================================================
@@ -452,38 +739,13 @@
             </table>
           </div>
         </section>
-      </div>
+      </div>`;
 
-      <dialog id="detailModal" class="dialog" aria-labelledby="detailTitle">
-        <div class="dialog-inner">
-          <div class="dialog-head">
-            <div>
-              <p class="dialog-org" id="detailOrg"></p>
-              <h2 id="detailTitle"></h2>
-            </div>
-            <button type="button" class="icon-btn" id="detailClose" aria-label="닫기">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
-            </button>
-          </div>
-          <div class="dialog-meta" id="detailMeta"></div>
-          <section class="dialog-section" id="detailRole" hidden>
-            <h3>주요 성과 및 역할</h3>
-            <p class="dialog-body" id="detailRoleText"></p>
-          </section>
-          <section class="dialog-section" id="detailCase" hidden>
-            <h3>문제해결 사례</h3>
-            <p class="dialog-body" id="detailCaseText"></p>
-          </section>
-        </div>
-      </dialog>`;
-
-    // 프로젝트 페이지 상단에도 도트 그리드 적용 (페이지를 떠나면 라우터가 정리)
     teardown = initDotGrid($('.page-head', view));
 
     const tbody = $('#tbody');
     const filterBtns = $$('.filters .filter');
     const heads = $$('#fullTable thead th[data-key]');
-    const modal = $('#detailModal');
     let rows = [];
 
     function updateControls() {
@@ -566,34 +828,6 @@
       syncUrl();
     }
 
-    function openDetail(d) {
-      if (!d) return;
-      $('#detailOrg').textContent = d.organization;
-      $('#detailTitle').textContent = d.project;
-
-      // 기간 · 기관 유형 · 구분을 칩으로 표시 (textContent만 사용)
-      const meta = $('#detailMeta');
-      meta.textContent = '';
-      [d.period, d.category, ...typesOf(d)].filter(Boolean).forEach((t) => {
-        const chip = document.createElement('span');
-        chip.className = 'chip';
-        chip.textContent = t;
-        meta.appendChild(chip);
-      });
-
-      const showRole = hasText(d.role);
-      const showCase = hasText(d.caseStudy);
-      $('#detailRole').hidden = !showRole;
-      $('#detailRoleText').textContent = showRole ? d.role.replace(BR_RE, '\n') : '';
-      $('#detailCase').hidden = !showCase;
-      $('#detailCaseText').textContent = showCase ? d.caseStudy.replace(BR_RE, '\n') : '';
-
-      const url = safeUrl(d.url);
-      //$('#detailFoot').hidden = !url;
-      //if (url) $('#detailLink').href = url;
-      modal.showModal();
-    }
-
     // 상세가 있는 행은 행 아무 곳이나 클릭해도 열리고, 키보드는 프로젝트명 버튼으로 접근합니다.
     tbody.addEventListener('click', (e) => {
       if (e.target.closest('a')) return;
@@ -602,8 +836,6 @@
       const target = btn || (tr && $('.detail-btn', tr));
       if (target) openDetail(rows[Number(target.dataset.idx)]);
     });
-    $('#detailClose').addEventListener('click', () => modal.close());
-    modal.addEventListener('click', (e) => { if (e.target === modal) modal.close(); });
 
     filterBtns.forEach((b) => b.addEventListener('click', () => {
       const g = b.dataset.group;
@@ -634,6 +866,8 @@
      시작
      ============================================================ */
   document.title = SITE_NAME;
+  initDialog();
+  initNav();
   if (location.protocol === 'file:') {
     // file://에서는 브라우저가 data.json fetch를 막으므로 로컬 서버 실행 방법을 안내합니다.
     view.innerHTML = `

@@ -50,7 +50,10 @@
     "period": "2025",
     "category": "지자체",
     "company": "지오넷",
-    "type": ["빅데이터", "KIOSK"],
+    "type": [
+      "빅데이터",
+      "KIOSK"
+    ],
     "url": "https://www.seosan.go.kr/dataportal/"
   },
   {
@@ -112,7 +115,10 @@
     "project": "2023년 논산시 디지털 플랫폼 유지보수 용역 (컨소시엄)",
     "period": "2023",
     "category": "지자체",
-    "type": ["빅데이터", "KIOSK"],
+    "type": [
+      "빅데이터",
+      "KIOSK"
+    ],
     "company": "지오넷",
     "url": "https://www.nonsan.go.kr/bigdata/dataportal/"
   },

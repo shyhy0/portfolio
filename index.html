@@ -11,8 +11,6 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link rel="manifest" href="./site.webmanifest">
 <meta name="application-name" content="문혜영 · 프론트엔드 개발자 포트폴리오">
-
-<!-- Genesis: General Sans(Fontshare) / DM Sans, JetBrains Mono(Google Fonts) + 한글 대체용 Pretendard -->
 <link rel="preconnect" href="https://api.fontshare.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,8 +18,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=JetBrains+Mono&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
 <link rel="stylesheet" href="./styles.css">
-
-<!-- 첫 페인트 전에 테마 적용 (깜빡임 방지) -->
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config = { darkMode: ['selector', '[data-theme="dark"]'], corePlugins: { preflight: false } };</script>
 <script>
   (function () {
     try {
@@ -36,10 +34,10 @@
 
 <header class="nav">
   <div class="container nav-inner">
-    <a class="logo" href="#/">문혜영</a>
     <nav class="nav-links" aria-label="주요 메뉴">
-      <a href="#/" data-route="/">이력서</a>
-      <a href="#/projects" data-route="/projects">프로젝트</a>
+      <a href="#/" data-sec="profile">프로필</a>
+      <a href="#/" data-sec="career">경력사항</a>
+      <a href="#/" data-sec="featured">프로젝트</a>
     </nav>
     <div class="nav-actions">
       <button class="icon-btn" id="themeToggle" type="button" aria-label="다크 모드로 전환">
@@ -59,6 +57,20 @@
     <span id="footerEmail">shyhy0@gmail.com</span>
   </div>
 </footer>
+
+<dialog id="detailModal" class="dialog" aria-labelledby="detailTitle">
+  <div class="dialog-inner">
+    <div class="dialog-head">
+      <div><p class="dialog-org" id="detailOrg"></p><h2 id="detailTitle"></h2></div>
+      <button type="button" class="icon-btn" id="detailClose" aria-label="닫기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </button>
+    </div>
+    <div class="dialog-meta" id="detailMeta"></div>
+    <section class="dialog-section" id="detailRole" hidden><h3>주요 성과 및 역할</h3><p class="dialog-body" id="detailRoleText"></p></section>
+    <section class="dialog-section" id="detailCase" hidden><h3>문제해결 사례</h3><p class="dialog-body" id="detailCaseText"></p></section>
+  </div>
+</dialog>
 
 <noscript>
   <p style="padding:24px;text-align:center">이 포트폴리오는 JavaScript가 필요합니다. JavaScript를 켜고 다시 열어 주세요.</p>
