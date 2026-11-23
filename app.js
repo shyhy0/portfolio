@@ -7,8 +7,6 @@
   const DATA_VERSION = '5'; // data.json 수정 시 올리면 캐시가 무효화됩니다
   const SITE_NAME = '문혜영 · 프론트엔드 개발자 포트폴리오';
   const CATEGORIES = ['전체', '지자체', '국가기관', '교육기관', '연구기관', '박물관', '병원', '기타'];
-  // 프로젝트 구분 — data.json의 "type" 값과 일치해야 합니다. 한 프로젝트가 여러 구분이면 배열로 씁니다: "type": ["아카이브", "홈페이지"]
-  // (값이 없으면 필터 '전체'에서만 보입니다)
   const TYPES = ['전체', '홈페이지', '아카이브', '내부시스템', 'KIOSK', '빅데이터'];
 
   /* ============================================================
@@ -19,9 +17,7 @@
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ESC[c]);
   const hasText = (v) => typeof v === 'string' && v.trim() !== '';
-  // type은 문자열 하나 또는 배열 모두 허용 → 항상 배열로 통일
   const typesOf = (d) => (Array.isArray(d.type) ? d.type : [d.type]).filter(Boolean);
-  // JSON 문장 안의 <br> 또는 줄바꿈(\n)만 줄바꿈으로 인정하고, 그 외 HTML은 전부 이스케이프합니다.
   const BR_RE = /(?:<br\s*\/?>\s*)+|\r?\n/gi;
   const escBr = (s) => String(s == null ? '' : s).split(BR_RE).map(esc).join('<br>');
   const safeUrl = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : '');
@@ -64,7 +60,6 @@
   /* ============================================================
      데이터 로딩 (한 번만 불러와 캐시)
      ============================================================ */
-  // data.json(프로젝트)과 profile.json(소개·경력·역량)을 같은 방식으로 한 번만 불러와 캐시합니다.
   const jsonCache = {};
   function loadJson(name) {
     if (!jsonCache[name]) {
@@ -84,14 +79,9 @@
   const loadProfile = () => loadJson('profile.json');
 
 
-  /* ============================================================
-     모션 (1단계: 미세 모션 · 2단계: 도트 그리드/카드 틸트)
-     - prefers-reduced-motion이면 전부 정지 상태로 두고, 터치 기기는 도트 그리드를 정적으로 그립니다.
-     ============================================================ */
   const mqReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   const mqFine = window.matchMedia('(pointer: fine)');
 
-  // Genesis의 유일한 장식 요소: 포인터에 반응하는 도트 그리드 (2D canvas, 라이브러리 없음)
   function initDotGrid(host) {
     const canvas = document.createElement('canvas');
     canvas.className = 'dotgrid';
@@ -184,8 +174,15 @@
 
     // 라이트/다크 전환 시 색을 다시 읽어 즉시 반영
     let ft = 0;
-    const onFonts = () => { clearTimeout(ft); ft = setTimeout(() => { if (alive && N) build(); }, 120); };
-    document.fonts.addEventListener('loadingdone', onFonts);
+    
+const onFonts = () => {
+  clearTimeout(ft);
+  ft = setTimeout(() => {
+    if (alive && N) build();
+  }, 120);
+};
+
+document.fonts.addEventListener('loadingdone', onFonts);
     const mo = new MutationObserver(() => { readColors(); draw(); });
     mo.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
@@ -375,7 +372,6 @@
     return [y ? y + '년' : '', mo ? mo + '개월' : ''].filter(Boolean).join(' ');
   }
 
-  // 파티클 타이틀: 글자를 작은 알갱이로 그리고, 포인터가 닿으면 흩어졌다가 제자리로 돌아옵니다.
   function initParticleTitle(h, lines) {
     const cv = h.querySelector('canvas');
     if (!cv) return () => {};
@@ -490,11 +486,16 @@
     ro.observe(h);
     const mo = new MutationObserver(() => { readColor(); if (N) draw(); });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => { alive = false; cancelAnimationFrame(raf); clearTimeout(t); clearTimeout(ft); document.fonts.removeEventListener('loadingdone', onFonts); ro.disconnect(); mo.disconnect(); };
+    return () => {
+  alive = false;
+  cancelAnimationFrame(raf);
+  clearTimeout(t);
+  //document.fonts.removeEventListener('loadingdone', onFonts);
+  ro.disconnect();
+  mo.disconnect();
+};
   }
 
-  // 기술 스택 기본 아이콘 세트 (외부 이미지 없이 인라인 SVG). 공식 로고가 아닌 브랜드 색상의 약식 배지입니다.
-  // stack 항목은 문자열("HTML") 또는 { "name": "...", "icon": "이미지 URL" } 로 적을 수 있고, icon을 주면 그 이미지를 씁니다.
   const BADGES = {
     html: ['#E34F26', '#fff', 'H5'], css: ['#1572B6', '#fff', 'C3'], scss: ['#CC6699', '#fff', 'Ss'], js: ['#F7DF1E', '#222', 'JS'],
     ts: ['#3178C6', '#fff', 'TS'], jquery: ['#0769AD', '#fff', 'jQ'], vue: ['#42B883', '#fff', 'V'], react: ['#20232A', '#61DAFB', 'Re'],
